@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Project Zomboid — Crop Calendar (B42)</title>
+<meta name="description" content="Month-by-month planting calendar for all Project Zomboid Build 42 crops: planting season, best/poor months, bad months, water and growth time.">
+<style>
+  :root{
+    --bg:#0f1115; --panel:#151922; --panel-2:#1b202b; --line:#272d3a;
+    --text:#e6e8ec; --muted:#98a1b3; --dim:#6c7689;
+    --plant:#3f8f63; --plant-dim:#2c6446;
+    --best:#d8a63c; --poor:#c9702f; --bad:#9e3b3b;
+    --accent:#6aa9ff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font:14px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1500px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:22px;margin:0 0 4px;letter-spacing:.2px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 20px}
+  .sub a{color:var(--accent);text-decoration:none}
+  .sub a:hover{text-decoration:underline}
+  .source{color:var(--dim);font-size:12.5px}
+
+  /* ---------- toolbar ---------- */
+  .toolbar{
+    display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;
+    padding:12px 14px;margin-bottom:14px;
+  }
+  .toolbar input[type=search]{
+    background:var(--panel-2);border:1px solid var(--line);border-radius:6px;
+    color:var(--text);padding:6px 10px;font-size:13px;min-width:190px;outline:none;
+  }
+  .toolbar input[type=search]:focus{border-color:var(--accent)}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;color:var(--muted);font-size:12.5px}
+  .legends{display:flex;flex-direction:column;gap:7px;flex:1 1 auto}
+  .swatch{display:inline-block;width:22px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+  .sw-plant{background:var(--plant)} .sw-best{background:var(--best)}
+  .sw-poor{background:var(--poor)} .sw-bad{background:var(--bad)}
+  .legend .tag,.legend .trait{margin-right:5px}
+  .hint{color:var(--dim);font-size:12.5px;white-space:nowrap}
+  .status{
+    display:none;align-items:center;gap:10px;color:var(--muted);font-size:13px;
+    background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);
+    border-radius:8px;padding:9px 13px;margin-bottom:14px;
+  }
+  .status.on{display:flex}
+  .status b{color:var(--text);font-weight:600}
+  .status button{
+    background:var(--panel-2);border:1px solid var(--line);color:var(--text);
+    border-radius:5px;padding:3px 10px;font-size:12.5px;cursor:pointer;
+  }
+  .status button:hover{border-color:var(--accent)}
+
+  /* ---------- table ---------- */
+  .scroller{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+  table{border-collapse:separate;border-spacing:0;width:100%;min-width:1120px}
+  thead th{
+    position:sticky;top:0;z-index:3;background:#1d2330;color:var(--text);
+    font-size:12px;font-weight:600;text-align:left;white-space:nowrap;
+    padding:9px 10px;border-bottom:1px solid var(--line);
+  }
+  thead th.month{text-align:center;padding:0;width:58px}
+  thead th.month.winter{
+    background:linear-gradient(180deg,#27435f 0%,#20364e 100%);
+    color:#dceaf8;box-shadow:inset 0 -2px 0 rgba(150,205,255,.35);
+  }
+  .frost{color:#9fd4ff;font-size:9px;margin-left:3px;vertical-align:1px}
+  th.sortable{cursor:pointer;user-select:none}
+  th.sortable:hover{color:var(--accent)}
+  th .arrow{color:var(--dim);font-size:10px;margin-left:3px}
+  th.sorted .arrow{color:var(--accent)}
+
+  .mbtn{
+    width:100%;height:100%;min-height:38px;background:none;border:0;color:inherit;
+    font:inherit;font-size:12px;font-weight:600;cursor:pointer;padding:9px 4px;
+    display:flex;flex-direction:column;align-items:center;gap:2px;
+  }
+  .mbtn:hover{color:var(--accent)}
+  .mbtn .tick{font-size:9px;color:var(--dim);letter-spacing:.5px}
+  th.month.active{background:#2a3a55;color:#fff;box-shadow:inset 0 -2px 0 var(--accent)}
+  th.month.active .tick{color:#bcd4ff}
+
+  tbody td{border-bottom:1px solid #1e2430;padding:6px 10px;font-size:13px;white-space:nowrap}
+  tbody tr:hover td{background:#1a1f2a}
+  tbody tr:nth-child(even) td{background:#171b24}
+  tbody tr:nth-child(even):hover td{background:#1c2230}
+  td.crop{font-weight:600}
+  td.num{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+  td.cat{color:var(--muted);text-align:center;width:42px}
+  th.catcol{width:42px;text-align:center}
+  th.numcol{width:56px;text-align:right;padding-right:12px}
+  td.num{width:56px;padding-right:12px}
+  .tag{display:inline-block;width:19px;text-align:center;padding:1px 0;border-radius:4px;
+       font-size:11.5px;font-weight:600;border:1px solid}
+  .tag.veg{color:#8fd6a6;border-color:#2f5c43;background:#16281f}
+  .tag.herb{color:#c0b0e8;border-color:#4a3f6b;background:#201b2e}
+
+  /* sticky crop column */
+  th:first-child,td:first-child{position:sticky;left:0;z-index:2;background:#1d2330}
+  thead th:first-child{z-index:4}
+  tbody td:first-child{background:var(--panel);border-right:1px solid var(--line)}
+  tbody tr:nth-child(even) td:first-child{background:#171b24}
+  tbody tr:hover td:first-child{background:#1a1f2a}
+
+  /* ---------- month bars ---------- */
+  td.m{position:relative;padding:0;height:30px;border-right:1px solid rgba(255,255,255,.035)}
+  td.m.wintercol{
+    background:linear-gradient(180deg,rgba(126,186,246,.16),rgba(96,150,214,.11));
+    box-shadow:inset 1px 0 0 rgba(160,210,255,.10), inset -1px 0 0 rgba(160,210,255,.10);
+  }
+  tbody tr:hover td.m.wintercol{background:linear-gradient(180deg,rgba(140,198,255,.22),rgba(105,162,226,.16))}
+  td.m.activecol{background:rgba(106,169,255,.10)}
+  .bar{position:absolute;top:7px;bottom:7px;left:0;right:0}
+  .bar.plant{background:var(--plant)}
+  .bar.best{background:var(--best)}
+  .bar.poor{background:var(--poor)}
+  .bar.bad{background:var(--bad)}
+  .bar.rl{border-top-left-radius:5px;border-bottom-left-radius:5px}
+  .bar.rr{border-top-right-radius:5px;border-bottom-right-radius:5px}
+  .bar.cl{left:-1px}
+  .bar.cr{right:-1px}
+
+  /* ---------- traits ---------- */
+  td.traits{font-size:11px;width:98px;padding-left:8px;padding-right:8px}
+  th.hardcol{width:98px;padding-left:8px;padding-right:8px}
+  .trait{
+    display:inline-block;margin-right:2px;padding:0 4px;border-radius:4px;
+    border:1px solid var(--line);background:var(--panel-2);color:var(--muted);
+  }
+  .legend .trait{padding:1px 5px}
+  .trait.cold{color:#8fc4ff;border-color:#2f4a70}
+  .trait.bmh{color:#e0c078;border-color:#5b4a24}
+
+  /* hardiness filter toggles in the column header */
+  th.hardcol{vertical-align:top}
+  .hfilters{display:flex;gap:2px;margin-top:5px}
+  .tfbtn{
+    font:inherit;font-size:10px;font-weight:600;line-height:1.6;cursor:pointer;
+    padding:0 3px;min-width:16px;border-radius:4px;border:1px solid var(--line);
+    background:var(--panel-2);color:var(--dim);
+  }
+  .tfbtn:hover{color:var(--text);border-color:var(--accent)}
+  .tfbtn.on{background:#2a3a55;color:#fff;border-color:var(--accent)}
+
+  .empty{padding:26px;text-align:center;color:var(--dim)}
+  footer{margin-top:22px;color:var(--dim);font-size:12.5px;line-height:1.7}
+  footer b{color:var(--muted);font-weight:600}
+  @media (max-width:700px){ .wrap{padding:18px 12px 40px} h1{font-size:19px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>Project Zomboid — Crop Calendar</h1>
+  <p class="sub">All Build 42 crops by month, from the <a href="https://pzwiki.net/wiki/Agriculture#Crop_table" target="_blank" rel="noopener">PZwiki Agriculture page</a>.<br>
+  <span id="source" class="source">Bundled snapshot.</span></p>
+
+  <div class="toolbar">
+    <input type="search" id="q" placeholder="Filter crops…" autocomplete="off" spellcheck="false">
+    <div class="legends">
+      <div class="legend">
+        <span><i class="swatch sw-plant"></i>Planting season</span>
+        <span><i class="swatch sw-best"></i>Best month</span>
+        <span><i class="swatch sw-poor"></i>Poor month</span>
+        <span><i class="swatch sw-bad"></i>Bad month</span>
+        <span><i class="tag veg">V</i>Vegetable</span>
+        <span><i class="tag herb">H</i>Herb</span>
+      </div>
+      <div class="legend">
+        <span><i class="trait cold">❄</i>Cold hardy — no winter curse</span>
+        <span><i class="trait bmh">BM<i>n</i></i>Bad-month hardy from phase <i>n</i></span>
+        <span><i class="trait">A</i>Aphid proof</span>
+        <span><i class="trait">S</i>Slug proof</span>
+        <span><i class="trait">F</i>Pest fly proof</span>
+      </div>
+    </div>
+    <div class="hint">Click a month header to filter</div>
+  </div>
+
+  <div class="status" id="status">
+    <span id="statusText"></span>
+    <button type="button" id="clearFilter">Clear</button>
+  </div>
+
+  <div class="scroller">
+    <table id="tbl">
+      <thead><tr id="headRow"></tr></thead>
+      <tbody id="body"></tbody>
+    </table>
+  </div>
+  <div class="empty" id="empty" style="display:none">No crops match.</div>
+
+  <footer>
+    <b>Planting season</b> — planted crops are not cursed. &nbsp;·&nbsp;
+    <b>Best month</b> — chance of bonus yield. &nbsp;·&nbsp;
+    <b>Poor month</b> — 50%→5% curse chance, falling 5% per Agriculture level. &nbsp;·&nbsp;
+    <b>Bad month</b> — on day 1 of the first bad month every crop of that kind is cursed globally, whether or not you planted it then.<br>
+    <b>Winter (Dec–Feb, shaded)</b> curses all crops on day 1; cold-hardy crops are exempt and also ignore health loss below 10 °C.
+    Disease immunity shields adjacent crops too, once the immune crop reaches growth phase 3.<br>
+    Growth time is the average days to phase 6 (harvestable), ±12h of randomness per phase. Curses are permanent and cannot be removed.
+  </footer>
+</div>
+
+<script>
+/* ------------------------------------------------------------------ data --
+   [name, category, minWater, growthDays, planting, badMonths, bestMonths,
+    poorMonths, traits]  — traits: c=cold hardy, b=bad-month hardy level,
+                                   a=aphid proof, s=slug proof, f=flies proof */
+const CROPS = [
+["Barley","Vegetable",30,108,"Aug-Oct","Jun, July","Sept","Oct",{c:1}],
+["Basil","Herb",80,60,"Mar-May","Aug to Jan","Mar","Apr",{f:1}],
+["Bell Pepper","Vegetable",70,60,"Apr-Jun","Oct to Mar","May","Jun",{}],
+["Black Sage","Herb",60,60,"Mar-Aug","Oct to Feb","Apr, May","July, Aug",{}],
+["Broadleaf Plantain","Herb",60,60,"Mar-Aug","Oct to Feb","Apr","Jun, July",{}],
+["Broccoli","Vegetable",70,60,"Feb-July","Sept to Jan","Mar, Jun","July",{}],
+["Cabbage","Vegetable",80,60,"Feb-July","Oct to Jan","Mar, May","July",{c:1}],
+["Carrots","Vegetable",30,90,"Feb-July","Oct to Jan","Feb, Jun","July",{b:4}],
+["Cauliflower","Vegetable",70,60,"Feb-Apr","Sept to Jan","Mar","Apr",{}],
+["Chamomile","Herb",80,60,"Mar-May","Aug to Jan","Apr","",{}],
+["Chives","Herb",60,60,"Mar-Aug","Oct to Feb","Apr","Jun, July",{a:1,s:1}],
+["Cilantro","Herb",70,60,"Mar-May","July to Jan","Apr","May",{s:1}],
+["Comfrey","Herb",60,60,"Mar-Aug","Oct to Feb","Mar, Apr","Jun, July",{}],
+["Common Mallow","Herb",70,60,"Mar-Aug","Oct to Feb","Mar, Apr","Jun, July",{}],
+["Corn","Vegetable",30,90,"Mar-May","July to Feb","Apr","May",{}],
+["Cucumber","Vegetable",70,90,"Mar-May","Aug to Feb","Apr","May",{}],
+["Flax","Vegetable",30,108,"Aug-Oct","Jun, July","Sept","Oct",{c:1}],
+["Garlic","Vegetable",30,240,"July-Sept","Jun","Aug","Sept",{c:1,a:1,s:1}],
+["Green Peas","Vegetable",70,60,"Feb-Apr","Oct to Jan","Mar","Apr",{s:1}],
+["Habanero","Herb",70,60,"Apr-Jun","Oct to Mar","May","Jun",{}],
+["Hemp","Vegetable",30,240,"Aug-Oct","Jun, July","Sept","Oct",{}],
+["Hops","Vegetable",30,240,"Aug-Oct","Jun, July","Sept","Oct",{}],
+["Jalapeno","Herb",70,60,"Apr-Jun","Oct to Mar","May","Jun",{}],
+["Kale","Vegetable",70,60,"Feb-Aug","Nov to Jan","Mar, July","Aug",{c:1,b:3}],
+["Lavender","Herb",80,60,"Mar-May","Aug to Jan","Apr","May",{}],
+["Leek","Herb",70,150,"Mar-Sept","Oct to Feb","","",{c:1,a:1,s:1}],
+["Lemongrass","Herb",70,60,"Mar-Sept","Oct to Feb","","",{a:1,s:1}],
+["Lettuce","Vegetable",70,60,"Feb-Sept","Oct to Jan","Mar, July","Sept",{}],
+["Marigold","Herb",80,60,"Mar-May","Aug to Jan","Apr","May",{a:1,f:1}],
+["Mint","Herb",70,60,"Feb-Apr","Jun to Jan","Mar","",{}],
+["Onion","Vegetable",30,90,"Feb-Mar","July to Jan","Feb","Mar",{a:1,s:1,f:1}],
+["Oregano","Herb",60,60,"Feb-Apr","July to Jan","Mar","Apr",{s:1}],
+["Parsley","Herb",70,60,"Feb-Apr","Jun to Jan","Mar","Apr",{s:1}],
+["Poppy","Herb",80,60,"Mar-May","Aug to Jan","Apr","May",{}],
+["Potato","Vegetable",60,90,"Feb-Apr","Aug to Jan","Mar","Apr",{s:1}],
+["Pumpkin","Vegetable",70,90,"Mar-May","Aug to Feb","Apr","May",{}],
+["Radish","Vegetable",40,30,"Feb-Aug","Sept to Jan","Mar, July","Aug",{s:1}],
+["Rosemary","Herb",30,180,"Mar-Sept","Oct to Feb","","",{a:1,s:1,f:1}],
+["Rose","Herb",80,60,"Mar-May","Aug to Jan","Apr","May",{}],
+["Rye","Vegetable",30,108,"Aug-Oct","Jun, July","Sept","Oct",{c:1}],
+["Sage","Herb",30,90,"Feb-Apr","July to Dec","Mar","Apr",{f:1}],
+["Soybeans","Vegetable",60,90,"Mar-May","Aug to Feb","Apr","May",{}],
+["Spinach","Vegetable",70,60,"Feb-July","Sept to Jan","Mar, Jun","July",{}],
+["Strawberry","Vegetable",80,90,"Feb-Apr","July to Jan","Mar","Apr",{}],
+["Sugar Beet","Vegetable",40,60,"Feb-July","Sept to Jan","Mar, Jun","July",{}],
+["Sunflower","Vegetable",30,90,"Mar-May","Aug to Feb","Apr","May",{}],
+["Sweet Potato","Vegetable",60,90,"May-July","Oct to Feb","Jun","July",{}],
+["Thyme","Herb",30,60,"Feb-Apr","Aug to Jan","Mar","Apr",{a:1}],
+["Tobacco","Vegetable",70,180,"Mar-July","Sept to Feb","Mar","July",{}],
+["Tomato","Vegetable",70,90,"Apr-Jun","Oct to Mar","May","Jun",{s:1}],
+["Turnip","Vegetable",60,60,"May-Oct","Nov to Feb","Jun, Sept","July, Oct",{}],
+["Watermelon","Vegetable",70,90,"Mar-May","Oct to Feb","Apr","May",{}],
+["Wild Garlic","Herb",30,240,"July-Sept","Jun","Aug","Sept",{c:1,a:1,s:1}],
+["Winter Wheat","Vegetable",30,108,"Aug-Oct","Jun, July","Sept","Oct",{c:1}],
+["Zucchini","Vegetable",70,90,"Mar-May","Aug to Feb","Apr","May",{}]
+];
+
+/* --------------------------------------------------------------- parsing -- */
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const MONTH_FULL = ["January","February","March","April","May","June","July",
+                    "August","September","October","November","December"];
+const WINTER = [12,1,2];
+
+function monthNum(tok){
+  const t = tok.trim().toLowerCase().slice(0,3);
+  const i = ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"].indexOf(t);
+  return i < 0 ? null : i + 1;
+}
+/* "Aug-Oct" | "Oct to Mar" (wraps) | "Jun, July" | "" -> Set of 1..12 */
+function parseMonths(str){
+  const out = new Set();
+  if(!str) return out;
+  for(const part of str.split(",")){
+    const seg = part.trim();
+    if(!seg) continue;
+    const range = seg.split(/\s+to\s+|-/);
+    if(range.length === 2){
+      const a = monthNum(range[0]), b = monthNum(range[1]);
+      if(a === null || b === null) continue;
+      let m = a;
+      for(let i = 0; i < 12; i++){       // inclusive, wrapping past December
+        out.add(m);
+        if(m === b) break;
+        m = m === 12 ? 1 : m + 1;
+      }
+    } else {
+      const m = monthNum(seg);
+      if(m !== null) out.add(m);
+    }
+  }
+  return out;
+}
+
+function buildData(list){ return list.map(([name,cat,water,days,plant,bad,best,poor,tr]) => {
+  const P = parseMonths(plant), B = parseMonths(bad),
+        Be = parseMonths(best), Po = parseMonths(poor);
+  // precedence per month: bad > best > poor > planting season
+  const states = [];
+  for(let m = 1; m <= 12; m++){
+    states.push(B.has(m) ? "bad" : Be.has(m) ? "best" : Po.has(m) ? "poor"
+              : P.has(m) ? "plant" : null);
+  }
+  return {name,cat,water,days,tr,states,
+          plant:P, bad:B, best:Be, poor:Po,
+          raw:{plant,bad,best,poor}};
+}); }
+
+let DATA = buildData(CROPS);
+
+/* ----------------------------------------------------------------- state -- */
+let sort = {key:"name", dir:1};
+let monthFilter = null;
+let query = "";
+
+/* hardiness toggles — all must match (AND) */
+const TRAIT_FILTERS = [
+  {key:"c", label:"❄",         name:"cold hardy"},
+  {key:"b", label:"BM",        name:"bad-month hardy"},
+  {key:"a", label:"A",         name:"aphid proof"},
+  {key:"s", label:"S",         name:"slug proof"},
+  {key:"f", label:"F",         name:"pest fly proof"}
+];
+const traitFilter = {c:false, b:false, a:false, s:false, f:false};
+const activeTraits = () => TRAIT_FILTERS.filter(t => traitFilter[t.key]);
+
+const TITLES = {
+  plant:"Planting season — no curse",
+  best:"Best month — chance of bonus yield",
+  poor:"Poor month — 50%→5% curse chance",
+  bad:"Bad month — all crops of this kind are cursed globally"
+};
+
+/* ------------------------------------------------------------------ head -- */
+function buildHead(){
+  const tr = document.getElementById("headRow");
+  tr.innerHTML = "";
+  const cols = [
+    {key:"name",  label:"Crop"},
+    {key:"cat",   label:"Cat", cls:"catcol"},
+    {key:"water", label:"Water", cls:"numcol", tip:"Minimum water level"},
+    {key:"days",  label:"Days",  cls:"numcol", tip:"Growth time in days to phase 6"},
+    {key:null,    label:"Hardy", traits:true}
+  ];
+  for(const c of cols){
+    const th = document.createElement("th");
+    th.textContent = c.label;
+    if(c.traits){
+      th.className = "hardcol";
+      const box = document.createElement("div");
+      box.className = "hfilters";
+      for(const t of TRAIT_FILTERS){
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "tfbtn" + (traitFilter[t.key] ? " on" : "");
+        b.innerHTML = t.label;
+        b.title = (traitFilter[t.key] ? "Stop requiring: " : "Show only crops that are ") + t.name;
+        b.onclick = () => { traitFilter[t.key] = !traitFilter[t.key]; render(); };
+        box.appendChild(b);
+      }
+      th.appendChild(box);
+    }
+    if(c.key){
+      th.className = (c.cls ? c.cls + " " : "") + "sortable" + (sort.key === c.key ? " sorted" : "");
+      const a = document.createElement("span");
+      a.className = "arrow";
+      a.textContent = sort.key === c.key ? (sort.dir > 0 ? "▲" : "▼") : "↕";
+      th.appendChild(a);
+      th.title = (c.tip || c.label) + " — click to sort";
+      th.onclick = () => {
+        if(sort.key === c.key) sort.dir *= -1; else sort = {key:c.key, dir:1};
+        render();
+      };
+    }
+    tr.appendChild(th);
+  }
+  for(let m = 1; m <= 12; m++){
+    const th = document.createElement("th");
+    th.className = "month"
+      + (WINTER.includes(m) ? " winter" : "")
+      + (monthFilter === m ? " active" : "");
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "mbtn";
+    btn.title = monthFilter === m
+      ? "Clear filter"
+      : "Show only crops plantable in " + MONTH_FULL[m-1] + " (poor months last)";
+    btn.innerHTML = "<span>" + MONTHS[m-1]
+      + (WINTER.includes(m) ? '<span class="frost">❄</span>' : "") + "</span>"
+      + '<span class="tick">' + (monthFilter === m ? "SHOWN" : "filter") + "</span>";
+    if(WINTER.includes(m)) th.title = "Winter — all crops are cursed on day 1 unless cold hardy";
+    btn.onclick = () => { monthFilter = (monthFilter === m ? null : m); render(); };
+    th.appendChild(btn);
+    tr.appendChild(th);
+  }
+}
+
+/* ------------------------------------------------------------------ body -- */
+function compare(a,b){
+  const k = sort.key;
+  let v = 0;
+  if(k === "name") v = a.name.localeCompare(b.name);
+  else if(k === "cat") v = a.cat.localeCompare(b.cat) || a.name.localeCompare(b.name);
+  else v = (a[k] - b[k]) || a.name.localeCompare(b.name);
+  return v * sort.dir;
+}
+
+function traitCell(t){
+  let h = "";
+  if(t.c) h += '<span class="trait cold" title="Cold hardy — not cursed by winter">❄</span>';
+  if(t.b) h += '<span class="trait bmh" title="Bad-month hardy from growth phase ' + t.b + '">BM' + t.b + '</span>';
+  if(t.a) h += '<span class="trait" title="Aphid proof">A</span>';
+  if(t.s) h += '<span class="trait" title="Slug proof">S</span>';
+  if(t.f) h += '<span class="trait" title="Pest fly proof">F</span>';
+  return h || '<span style="color:#4a5262">—</span>';
+}
+
+function render(){
+  buildHead();
+
+  let rows = DATA.slice();
+  if(query) rows = rows.filter(r => r.name.toLowerCase().includes(query));
+
+  const traits = activeTraits();
+  if(traits.length) rows = rows.filter(r => traits.every(t => r.tr[t.key]));
+
+  if(monthFilter){
+    const m = monthFilter;
+    rows = rows.filter(r => r.plant.has(m) && !r.bad.has(m));
+    // best month first, then plain planting season, then poor month
+    const best   = rows.filter(r => r.best.has(m)).sort(compare);
+    const normal = rows.filter(r => !r.best.has(m) && !r.poor.has(m)).sort(compare);
+    const poor   = rows.filter(r => r.poor.has(m)).sort(compare);
+    rows = best.concat(normal, poor);
+  } else {
+    rows.sort(compare);
+  }
+
+  const tb = document.getElementById("body");
+  tb.innerHTML = "";
+  for(const r of rows){
+    const tr = document.createElement("tr");
+    let html =
+      '<td class="crop">' + r.name + "</td>" +
+      '<td class="cat"><span class="tag ' + (r.cat === "Herb" ? "herb" : "veg")
+        + '" title="' + r.cat + '">' + r.cat[0] + "</span></td>" +
+      '<td class="num">' + r.water + "</td>" +
+      '<td class="num">' + r.days + "</td>" +
+      '<td class="traits">' + traitCell(r.tr) + "</td>";
+
+    for(let m = 1; m <= 12; m++){
+      const s = r.states[m-1];
+      const cls = "m" + (WINTER.includes(m) ? " wintercol" : "")
+                      + (monthFilter === m ? " activecol" : "");
+      let bar = "";
+      if(s){
+        const contL = m > 1  && r.states[m-2] === s;
+        const contR = m < 12 && r.states[m]   === s;
+        bar = '<div class="bar ' + s
+            + (contL ? " cl" : " rl") + (contR ? " cr" : " rr")
+            + '" title="' + TITLES[s] + " — " + MONTH_FULL[m-1] + '"></div>';
+      }
+      html += '<td class="' + cls + '">' + bar + "</td>";
+    }
+    tr.innerHTML = html;
+    tb.appendChild(tr);
+  }
+
+  document.getElementById("empty").style.display = rows.length ? "none" : "block";
+
+  const st = document.getElementById("status");
+  st.classList.toggle("on", monthFilter !== null || traits.length > 0);
+  const bits = [];
+  if(monthFilter)
+    bits.push("plantable in <b>" + MONTH_FULL[monthFilter-1]
+            + "</b> — best month, then normal planting, then poor month");
+  if(traits.length)
+    bits.push("<b>" + traits.map(t => t.name).join("</b> + <b>") + "</b>");
+  document.getElementById("statusText").innerHTML =
+    bits.length ? "Showing " + rows.length + " crops " + bits.join(", ") + "." : "";
+}
+
+function clearFilters(){
+  monthFilter = null;
+  for(const t of TRAIT_FILTERS) traitFilter[t.key] = false;
+  render();
+}
+
+document.getElementById("q").addEventListener("input", e => {
+  query = e.target.value.trim().toLowerCase();
+  render();
+});
+document.getElementById("clearFilter").onclick = clearFilters;
+document.addEventListener("keydown", e => {
+  if(e.key === "Escape" && (monthFilter || activeTraits().length)) clearFilters();
+});
+
+render();
+
+/* ------------------------------------------------------- live wiki data --
+   The bundled CROPS array above renders instantly and is the fallback. On
+   load we also pull the page's wikitext straight from the MediaWiki API
+   (which sends Access-Control-Allow-Origin: *, so no proxy is needed) and
+   swap the data in only if it parses cleanly. A malformed wiki edit or an
+   offline visitor therefore degrades to the snapshot rather than a blank
+   table. Results are cached in localStorage for a day. */
+const API = "https://pzwiki.net/w/api.php?action=parse&page=Agriculture"
+          + "&prop=wikitext%7Crevid&format=json&formatversion=2&origin=*";
+const CACHE_KEY = "pz-crop-calendar.v1";
+const CACHE_TTL = 24 * 60 * 60 * 1000;
+
+function cleanCell(raw){
+  let s = raw;
+  const tick = /UI[_ ]?Tick/i.test(s);
+  s = s.replace(/\[\[File:[^\]]*\]\]/gi, "");
+  // drop a leading cell attribute such as: data-sort-value="8.10" | Aug-Oct
+  if(/^[^|[]*=[^|]*\|/.test(s)) s = s.slice(s.indexOf("|") + 1);
+  s = s.replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1")   // [[Barley (crop)|Barley]]
+       .replace(/<[^>]*>/g, " ")
+       .replace(/'{2,}/g, "")
+       .replace(/&nbsp;/gi, " ")
+       .trim();
+  return {text:s, tick};
+}
+
+function parseWikiTable(wikitext){
+  const sec = wikitext.split(/={2,3}\s*Crop table\s*={2,3}/)[1];
+  if(!sec) throw new Error("crop table section not found");
+  const start = sec.indexOf("{|");
+  const end = sec.indexOf("\n|}", start);
+  if(start < 0 || end < 0) throw new Error("table markup not found");
+
+  const out = [];
+  for(const block of sec.slice(start, end).split(/\n\|-+/).slice(1)){   // [0] = header
+    const cells = [];
+    for(const line of block.split("\n")){
+      const t = line.trim();
+      if(!t.startsWith("|") || t.startsWith("|-") || t.startsWith("|}")) continue;
+      for(const c of t.slice(1).split("||")) cells.push(cleanCell(c));
+    }
+    while(cells.length < 13) cells.push({text:"", tick:false});
+
+    const name = cells[0].text, cat = cells[1].text;
+    const water = parseInt(cells[2].text, 10), days = parseInt(cells[3].text, 10);
+    if(!name || (cat !== "Vegetable" && cat !== "Herb")) continue;
+    if(!isFinite(water) || !isFinite(days)) continue;
+
+    const tr = {};
+    if(cells[8].tick) tr.c = 1;
+    const bmh = parseInt(cells[9].text, 10);
+    if(isFinite(bmh)) tr.b = bmh;
+    if(cells[10].tick) tr.a = 1;
+    if(cells[11].tick) tr.s = 1;
+    if(cells[12].tick) tr.f = 1;
+
+    out.push([name, cat, water, days,
+              cells[4].text, cells[5].text, cells[6].text, cells[7].text, tr]);
+  }
+  if(out.length < 40) throw new Error("only " + out.length + " crops parsed");
+  return out;
+}
+
+function setSource(html){ document.getElementById("source").innerHTML = html; }
+function stamp(ts){
+  return new Date(ts).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
+}
+function apply(rows, revid, ts, cached){
+  DATA = buildData(rows);
+  render();
+  setSource("Live from the wiki — " + rows.length + " crops, revision " + revid
+          + ", fetched " + stamp(ts) + (cached ? " (cached)" : "")
+          + ' · <a href="#" id="reload">refresh</a>');
+  document.getElementById("reload").onclick = e => { e.preventDefault(); loadLive(true); };
+}
+
+async function loadLive(force){
+  try{
+    if(!force){
+      const hit = JSON.parse(localStorage.getItem(CACHE_KEY) || "null");
+      if(hit && Date.now() - hit.ts < CACHE_TTL){
+        apply(hit.rows, hit.revid, hit.ts, true);
+        return;
+      }
+    }
+    setSource("Checking the wiki for updates…");
+    const res = await fetch(API, {credentials:"omit"});
+    if(!res.ok) throw new Error("HTTP " + res.status);
+    const json = await res.json();
+    if(json.error) throw new Error(json.error.info || "API error");
+
+    const rows = parseWikiTable(json.parse.wikitext);
+    const ts = Date.now(), revid = json.parse.revid;
+    try{ localStorage.setItem(CACHE_KEY, JSON.stringify({rows, revid, ts})); }catch(_){}
+    apply(rows, revid, ts, false);
+  }catch(err){
+    console.warn("[crop calendar] live fetch failed, using bundled snapshot:", err);
+    setSource('Bundled snapshot — the wiki could not be reached ('
+            + String(err.message || err).replace(/[<>]/g, "")
+            + ') · <a href="#" id="reload">retry</a>');
+    document.getElementById("reload").onclick = e => { e.preventDefault(); loadLive(true); };
+  }
+}
+loadLive(false);
+</script>
+</body>
+</html>
