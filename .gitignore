@@ -1,0 +1,13 @@
+# Environment / secrets — never commit Cloudflare tokens
+.env
+.env.*
+.dev.vars
+
+# Wrangler local state
+.wrangler/
+
+# Editor and OS noise
+.DS_Store
+.idea/
+.vscode/
+*.swp

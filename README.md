@@ -6,9 +6,13 @@ Data merged from the [PZwiki Agriculture crop table](https://pzwiki.net/wiki/Agr
 
 ## Contents
 
-```
+```text
 pz-crop-calendar/
-└── index.html   # everything — markup, CSS, data, JS. No build step, no dependencies.
+├── public/
+│   └── index.html            # everything — markup, CSS, data, JS. No build step, no dependencies.
+├── wrangler.toml             # Cloudflare Pages project name + output dir
+└── .github/workflows/
+    └── deploy.yml            # deploys public/ on every push to master
 ```
 
 ## Features
@@ -28,14 +32,26 @@ pz-crop-calendar/
 
 ## Deploy to Cloudflare Pages
 
-Direct upload of this directory — `index.html` is already at the root:
+Hosted as a Cloudflare Pages **direct upload** project — no build step, `public/`
+is uploaded as-is.
+
+Every push to `master` deploys automatically via
+[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml). The workflow needs
+two repository secrets:
+
+| Secret | Value |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | An API token with **Cloudflare Pages: Edit** |
+| `CLOUDFLARE_ACCOUNT_ID` | The Cloudflare account id |
+
+To deploy by hand from a checkout:
 
 ```bash
-npx wrangler pages deploy pz-crop-calendar --project-name pz-crop-calendar
+CLOUDFLARE_API_TOKEN=... npx wrangler pages deploy --branch=master
 ```
 
-Or connect the repo in the Cloudflare dashboard with build command empty and
-output directory set to `pz-crop-calendar`.
+`wrangler.toml` supplies both the project name (`pz-crop-calendar`) and the
+output directory (`public`), so no flags are needed beyond the branch.
 
 ## Where the data comes from
 
