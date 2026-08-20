@@ -17,8 +17,10 @@ pz-crop-calendar/
 
 ## Features
 
-- One row per crop, one column per month; coloured bars span planting season,
-  best months, poor months and bad months (precedence: bad > best > poor > planting).
+- One row per crop, one column per month; coloured bars span planting season
+  (teal), best months (green) and poor months (amber). Bad months take the same
+  bar but hollow — a red outline over a faint fill — since they are the
+  largest region on the page (precedence: bad > best > poor > planting).
 - Sortable `Crop`, `Cat`, `Min water` and `Growth (d)` columns.
 - Click any month header to show only crops plantable that month, ordered
   best month → plain planting season → poor month. Click again (or press `Esc`)
