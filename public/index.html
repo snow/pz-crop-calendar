@@ -25,8 +25,11 @@
     --bg:#0f1115; --panel:#151922; --panel-2:#1b202b; --line:#272d3a;
     --text:#e6e8ec; --muted:#98a1b3; --dim:#6c7689;
     --plant:#028a9b; --plant-dim:#10636f;   /* teal  — plantable, no curse   */
-    --best:#2eaf6b;                         /* green — chance of bonus yield */
-    --poor:#d37e01;                         /* amber — curse risk            */
+    --best:#2eaf6b;  --best-dim:#227e4d;    /* green — chance of bonus yield */
+    --poor:#d37e01;  --poor-dim:#995c01;    /* amber — curse risk            */
+    /* The -dim partners are the same hue knocked back for the too-late hatch;
+       they are never the sole carrier of meaning (hue still is), so they are
+       not part of the validated pair set above. */
     --bad:#b04f4d;                          /* red   — cursed globally (outline) */
     --bad-fill:rgba(176,79,77,.22);         /*         hollow interior       */
     --accent:#6aa9ff;
@@ -61,9 +64,12 @@
   .swatch{display:inline-block;width:22px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:6px}
   .sw-plant{background:var(--plant)} .sw-best{background:var(--best)}
   .sw-poor{background:var(--poor)} .sw-bad{background:var(--bad-fill);border:1px solid var(--bad)}
-  .sw-plant-dim{
-    background:repeating-linear-gradient(135deg,
-      var(--plant-dim) 0 4px, #113f46 4px 8px);
+  /* the too-late swatch shows all three hatches, since the state applies to
+     planting, best and poor months alike */
+  .sw-dim{background:
+    repeating-linear-gradient(135deg, var(--plant-dim) 0 4px, #113f46 4px 8px) left/8px 100% no-repeat,
+    repeating-linear-gradient(135deg, var(--best-dim)  0 4px, #14502f 4px 8px) center/7px 100% no-repeat,
+    repeating-linear-gradient(135deg, var(--poor-dim)  0 4px, #603a01 4px 8px) right/7px 100% no-repeat;
   }
   .legend .tag,.legend .trait{margin-right:5px}
   .hint{color:var(--dim);font-size:12.5px;white-space:nowrap}
@@ -133,21 +139,36 @@
 
   /* ---------- month bars ---------- */
   td.m{position:relative;padding:0;height:30px;border-right:1px solid rgba(255,255,255,.035)}
+  /* Winter is a column landmark for every row but a hazard for only some. The
+     edge inset marks Dec-Feb on all rows; the icy fill is added only where the
+     crop actually suffers, i.e. it is NOT cold hardy. Straight from the game:
+     SFarmingSystem.lua curses an outdoor plant on every update while the season
+     is Winter unless prop.coldHardy, and applies the sub-10C health drain under
+     the same exemption. So a Barley or Garlic row keeps the column and loses the
+     frost, which is the whole point of the badge in the Hardy column. */
   td.m.wintercol{
-    background:linear-gradient(180deg,rgba(126,186,246,.16),rgba(96,150,214,.11));
     box-shadow:inset 1px 0 0 rgba(160,210,255,.10), inset -1px 0 0 rgba(160,210,255,.10);
   }
-  tbody tr:hover td.m.wintercol{background:linear-gradient(180deg,rgba(140,198,255,.22),rgba(105,162,226,.16))}
+  td.m.wintercol.freeze{
+    background:linear-gradient(180deg,rgba(126,186,246,.16),rgba(96,150,214,.11));
+  }
+  tbody tr:hover td.m.wintercol.freeze{background:linear-gradient(180deg,rgba(140,198,255,.22),rgba(105,162,226,.16))}
   td.m.activecol{background:rgba(106,169,255,.10)}
   .bar{position:absolute;top:7px;bottom:7px;left:0;right:0}
   .bar.plant{background:var(--plant)}
-  .bar.plant.dim{
-    background:repeating-linear-gradient(135deg,
-      var(--plant-dim) 0 6px, #113f46 6px 12px);
-    opacity:.65;
-  }
   .bar.best{background:var(--best)}
   .bar.poor{background:var(--poor)}
+  /* Too late to mature: the bar keeps its own hue — Sept is still hemp's best
+     month, you just can't harvest it — and takes a diagonal hatch plus a drop in
+     weight on top. Applies to all three plantable states, since a long crop's
+     best and poor months go out of reach at the same time its plain ones do. */
+  .bar.dim{opacity:.65}
+  .bar.plant.dim{background:repeating-linear-gradient(135deg,
+    var(--plant-dim) 0 6px, #113f46 6px 12px)}
+  .bar.best.dim{background:repeating-linear-gradient(135deg,
+    var(--best-dim) 0 6px, #14502f 6px 12px)}
+  .bar.poor.dim{background:repeating-linear-gradient(135deg,
+    var(--poor-dim) 0 6px, #603a01 6px 12px)}
   /* Bad months are drawn hollow: a 1px outline over a near-empty fill. Same box as
      every other bar (box-sizing:border-box keeps the border inside), but a fraction
      of the ink, which is what lets the largest region on the page stop shouting.
@@ -204,12 +225,12 @@
         <span><i class="swatch sw-best"></i>Best month</span>
         <span><i class="swatch sw-poor"></i>Poor month</span>
         <span><i class="swatch sw-bad"></i>Bad month</span>
-        <span><i class="swatch sw-plant-dim"></i>Too late — won't mature before bad month</span>
+        <span><i class="swatch sw-dim"></i>Too late — won't mature before bad month</span>
         <span><i class="tag veg">V</i>Vegetable</span>
         <span><i class="tag herb">H</i>Herb</span>
       </div>
       <div class="legend">
-        <span><i class="trait cold">❄</i>Cold hardy — no winter curse</span>
+        <span><i class="trait cold">❄</i>Cold hardy — winter months left unshaded</span>
         <span><i class="trait bmh">BM<i>n</i></i>Bad-month hardy from phase <i>n</i></span>
         <span><i class="trait">A</i>Aphid proof</span>
         <span><i class="trait">S</i>Slug proof</span>
@@ -236,11 +257,11 @@
     <b>Planting season</b> — planted crops are not cursed. &nbsp;·&nbsp;
     <b>Best month</b> — chance of bonus yield. &nbsp;·&nbsp;
     <b>Poor month</b> — 50%→5% curse chance, falling 5% per Agriculture level. &nbsp;·&nbsp;
-    <b>Bad month</b> — on day 1 of the first bad month every crop of that kind is cursed globally, whether or not you planted it then.<br>
-    <b>Winter (Dec–Feb, shaded)</b> curses all crops on day 1; cold-hardy crops are exempt and also ignore health loss below 10 °C.
+    <b>Bad month</b> &mdash; an outdoor crop is cursed for every hour it stands in <i>any</i> of its bad months, whether or not you planted it then, and bleeds 3 health a tick on top.<br>
+    <b>Winter (Dec&ndash;Feb)</b> curses outdoor crops the whole season through, not just on day 1 &mdash; but only those without cold hardiness, which is why the icy shading is per row rather than a solid column. Cold-hardy crops also ignore the health loss below 10 &deg;C. Neither curse touches the growth clock, and fertiliser is inert in winter for everyone.
     Disease immunity shields adjacent crops too, once the immune crop reaches growth phase 3.<br>
     Growth time is the average days to phase 6 (harvestable), ±12h of randomness per phase. Curses are permanent and cannot be removed.<br>
-    <b>Hatched teal</b> — practically too late: planted anywhere in that month, without fertilizer the crop would still be growing (based on its average growth time) when the bad month hits and gets cursed. Assumes the worst day of the month and doesn't account for winter separately.
+    <b>Hatched</b> &mdash; practically too late: sow on the last day of that month and the crop (average growth time, no fertiliser) is still standing when something curses it &mdash; either a bad month, or winter if it isn't cold hardy. Growth itself is a plain calendar clock that winter never pauses, so a cold-hardy 240-day crop sown in August really does harvest the next March. Hover a hatched cell for the dates, the mechanic to blame, and the last day of the month that still makes it.
   </footer>
 </div>
 
@@ -340,6 +361,45 @@ function nextRunStart(afterDay, startMonth){
   return base + cycles * YEAR_DAYS;
 }
 
+/* Growth is a plain calendar clock. Verified against the game's own Lua: every
+   assignment to `nextGrowing` in farming_vegetableconf.lua is
+   `timeToGrow + water + waterMax + diseaseLvl` scaled by the sandbox speed, and
+   nothing in the farming code consults the season, the temperature or coldHardy
+   when scheduling growth. Winter does not stall a crop -- it CURSES it, checked
+   every two in-game hours, and only if the crop is outdoors and lacks cold
+   hardiness (SFarmingSystem.lua: getSeasonName() == "Winter" and not
+   isColdHardy()). Bad months curse on exactly the same continuous basis.
+
+   Days count forward without wrapping, so day 366 is 1 Jan of the year after
+   sowing: a 240-day crop sown in August genuinely does harvest the NEXT March. */
+
+// day the crop becomes harvestable, if sown on `startDay`
+const maturityDay = (startDay, days) => startDay + days;
+
+// first day at or after `fromDay` on which any bad-month run opens
+function nextBadDay(fromDay, badStarts){
+  let best = Infinity;
+  for(const rs of badStarts) best = Math.min(best, nextRunStart(fromDay - 1, rs));
+  return best;
+}
+
+// first day at or after `fromDay` on which winter opens. Infinity for cold-hardy
+// crops: winter cannot curse them, so it never bounds their season.
+const nextWinterDay = (fromDay, coldHardy) =>
+  coldHardy ? Infinity : nextRunStart(fromDay - 1, WINTER[0]);
+
+// 1 -> "1st", 23 -> "23rd"
+const ord = n => n + (n % 100 > 10 && n % 100 < 14 ? "th"
+                   : ["th","st","nd","rd"][n % 10] || "th");
+
+// "15 Jul", or "1 Jun next year" once past the planting year
+function dayLabel(d){
+  const yr = Math.floor((d - 1) / YEAR_DAYS), x = (d - 1) % YEAR_DAYS + 1;
+  let m = 1; while(x > MONTH_PREFIX[m]) m++;
+  return (x - MONTH_PREFIX[m-1]) + " " + MONTHS[m-1]
+       + (yr === 1 ? " next year" : yr > 1 ? " in " + yr + " years" : "");
+}
+
 function monthNum(tok){
   const t = tok.trim().toLowerCase().slice(0,3);
   const i = ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"].indexOf(t);
@@ -380,37 +440,57 @@ function buildData(list){ return list.map(([name,cat,water,days,plant,bad,best,p
               : P.has(m) ? "plant" : null);
   }
 
-  // Practically non-plantable months: even planting on the LAST day of the
-  // month, growth (`days`) wouldn't finish before the crop's first bad
-  // month hits (bad months curse every crop of that kind globally, whether
-  // planted then or still growing) — worst case within the month, no
-  // fertilizer. Doesn't factor in winter separately; see the cold-hardy badge.
+  // Practically non-plantable months: sow on any day of the month and the crop
+  // is still in the ground when something curses it. Two mechanics can end a
+  // season, both continuous rather than one-shot, both outdoor-only:
+  //   bad month — curses any crop of this kind standing in ANY of its bad months
+  //   winter    — curses any crop that is not cold hardy, all of Dec-Feb
+  // Whichever opens first bounds the season. Cold-hardy crops answer Infinity
+  // for winter, which is what lets garlic sow in August and harvest next March.
+  // A month is clear only if its LAST day still ripens in time; if earlier days
+  // work and later ones don't, it is flagged and the tooltip names the cut-off.
   const badStarts = runStarts(B);
+  const coldHardy = !!tr.c;
+  const deadline  = day => Math.min(nextBadDay(day, badStarts),
+                                    nextWinterDay(day, coldHardy));
   const impractical = new Set();
   const impracticalInfo = new Map();
-  if(badStarts.length){
-    for(let m = 1; m <= 12; m++){
-      if(!P.has(m) || B.has(m)) continue;
-      const lastDay = MONTH_PREFIX[m];
-      let nextBad = Infinity, badMonth = null;
-      for(const rs of badStarts){
-        const cand = nextRunStart(lastDay, rs);
-        if(cand < nextBad){ nextBad = cand; badMonth = rs; }
-      }
-      if(nextBad - lastDay > days) continue; // safe even in the worst case
-
-      const firstDay = MONTH_PREFIX[m-1] + 1;
-      let bestCase = Infinity;
-      for(const rs of badStarts) bestCase = Math.min(bestCase, nextRunStart(firstDay, rs));
-      const margin = Math.max(0, bestCase - firstDay);
-
-      impractical.add(m);
-      impracticalInfo.set(m,
-        "Practically too late — needs " + days + "d to reach harvest, but "
-        + MONTH_FULL[badMonth-1] + " (bad month) starts in at most ~" + margin
-        + "d even if planted on the 1st. Will likely still be growing when it's cursed."
-      );
+  for(let m = 1; m <= 12; m++){
+    if(!P.has(m) || B.has(m)) continue;
+    const dim = MONTH_DAYS[m-1], base = MONTH_PREFIX[m-1];
+    // maturity is monotonic in sowing date, so the safe days are a prefix
+    let lastSafe = 0;
+    for(let d = 1; d <= dim; d++){
+      if(maturityDay(base + d, days) >= deadline(base + d)) break;
+      lastSafe = d;
     }
+    if(lastSafe === dim) continue;        // clear even sown on the last day
+
+    const sow  = base + lastSafe + 1;     // first sowing date that fails
+    const ripe = maturityDay(sow, days);
+    const bad  = nextBadDay(sow, badStarts);
+    const win  = nextWinterDay(sow, coldHardy);
+    const hit  = Math.min(bad, win);
+    let cause;
+    if(win <= bad){
+      cause = "winter reaches it first, arriving " + dayLabel(win)
+            + " — " + name + " isn't cold hardy, so it is cursed where it stands";
+    } else {
+      let hitMonth = null;
+      for(const rs of badStarts) if(nextRunStart(sow - 1, rs) === bad) hitMonth = rs;
+      cause = MONTH_FULL[hitMonth-1] + " (bad month) reaches it first, arriving "
+            + dayLabel(bad) + ", and curses it";
+    }
+
+    impractical.add(m);
+    impracticalInfo.set(m,
+      "Practically too late — needs " + days + " days to reach harvest. Sown "
+      + dayLabel(sow) + " it isn't harvestable until ~" + dayLabel(ripe)
+      + ", but " + cause + "."
+      + (lastSafe === 0 ? " No day of the month makes it."
+       : lastSafe === 1 ? " Only the 1st makes it."
+       : " Only the 1st–" + ord(lastSafe) + " make it.")
+    );
   }
 
   return {name,cat,water,days,tr,states,impractical,impracticalInfo,
@@ -500,7 +580,7 @@ function buildHead(){
     btn.innerHTML = "<span>" + MONTHS[m-1]
       + (WINTER.includes(m) ? '<span class="frost">❄</span>' : "") + "</span>"
       + '<span class="tick">' + (monthFilter === m ? "SHOWN" : "filter") + "</span>";
-    if(WINTER.includes(m)) th.title = "Winter — all crops are cursed on day 1 unless cold hardy";
+    if(WINTER.includes(m)) th.title = "Winter — outdoor crops are cursed for as long as it lasts, unless cold hardy (shaded per row)";
     btn.onclick = () => { monthFilter = (monthFilter === m ? null : m); render(); };
     th.appendChild(btn);
     tr.appendChild(th);
@@ -519,7 +599,7 @@ function compare(a,b){
 
 function traitCell(t){
   let h = "";
-  if(t.c) h += '<span class="trait cold" title="Cold hardy — not cursed by winter">❄</span>';
+  if(t.c) h += '<span class="trait cold" title="Cold hardy — not cursed by winter, and no health loss below 10&#176;C">❄</span>';
   if(t.b) h += '<span class="trait bmh" title="Bad-month hardy from growth phase ' + t.b + '">BM' + t.b + '</span>';
   if(t.a) h += '<span class="trait" title="Aphid proof">A</span>';
   if(t.s) h += '<span class="trait" title="Slug proof">S</span>';
@@ -539,13 +619,13 @@ function render(){
   if(monthFilter){
     const m = monthFilter;
     rows = rows.filter(r => r.plant.has(m) && !r.bad.has(m));
-    // best month, then plain planting season, then too-late-to-mature, then poor month
-    const isNormal = r => !r.best.has(m) && !r.poor.has(m);
-    const best      = rows.filter(r => r.best.has(m)).sort(compare);
-    const normal    = rows.filter(r => isNormal(r) && !r.impractical.has(m)).sort(compare);
-    const tooLate   = rows.filter(r => isNormal(r) &&  r.impractical.has(m)).sort(compare);
-    const poor      = rows.filter(r => r.poor.has(m)).sort(compare);
-    rows = best.concat(normal, tooLate, poor);
+    // best month, then plain planting season, then poor month — with everything
+    // too late to mature sunk below all three in that same order. A best month
+    // you can't harvest is not a best month, and too-late is a certain curse
+    // where a poor month is only a chance of one.
+    const rank = r => (r.impractical.has(m) ? 3 : 0)
+                    + (r.best.has(m) ? 0 : r.poor.has(m) ? 2 : 1);
+    rows.sort((a,b) => rank(a) - rank(b) || compare(a,b));
   } else {
     rows.sort(compare);
   }
@@ -564,19 +644,25 @@ function render(){
 
     for(let m = 1; m <= 12; m++){
       const s = r.states[m-1];
-      const cls = "m" + (WINTER.includes(m) ? " wintercol" : "")
+      const cls = "m" + (WINTER.includes(m) ? " wintercol" + (r.tr.c ? "" : " freeze") : "")
                       + (monthFilter === m ? " activecol" : "");
       let bar = "";
       if(s){
         const contL = m > 1  && r.states[m-2] === s;
         const contR = m < 12 && r.states[m]   === s;
-        const dim = s === "plant" && r.impractical.has(m);
+        const dim = s !== "bad" && r.impractical.has(m);
         const title = dim ? r.impracticalInfo.get(m) : TITLES[s] + " — " + MONTH_FULL[m-1];
         bar = '<div class="bar ' + s + (dim ? " dim" : "")
             + (contL ? " cl" : " rl") + (contR ? " cr" : " rr")
             + '" title="' + title + '"></div>';
       }
-      html += '<td class="' + cls + '">' + bar + "</td>";
+      // winter tooltip sits on the cell, so it still answers when there is no bar
+      const wt = !WINTER.includes(m) ? ""
+        : ' title="' + MONTH_FULL[m-1] + ' — winter. ' + (r.tr.c
+            ? "Cold hardy: not cursed by winter, and no health loss below 10°C."
+            : "Cursed while outdoors, and loses health below 10°C.")
+          + '"';
+      html += '<td class="' + cls + '"' + (bar ? "" : wt) + ">" + bar + "</td>";
     }
     tr.innerHTML = html;
     tb.appendChild(tr);
@@ -589,7 +675,8 @@ function render(){
   const bits = [];
   if(monthFilter)
     bits.push("plantable in <b>" + MONTH_FULL[monthFilter-1]
-            + "</b> — best month, then normal planting, then too-late-to-mature, then poor month");
+            + "</b> — best month, then normal planting, then poor month, "
+            + "with too-late-to-mature crops sunk below each");
   if(traits.length)
     bits.push("<b>" + traits.map(t => t.name).join("</b> + <b>") + "</b>");
   document.getElementById("statusText").innerHTML =

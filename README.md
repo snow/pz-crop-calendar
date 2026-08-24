@@ -21,9 +21,22 @@ pz-crop-calendar/
   (teal), best months (green) and poor months (amber). Bad months take the same
   bar but hollow — a red outline over a faint fill — since they are the
   largest region on the page (precedence: bad > best > poor > planting).
+- Bars are hatched and knocked back where the crop is *practically too late*:
+  sow on the last day of that month and it is still standing when something
+  curses it. Two mechanics can end a season, and the calendar takes whichever
+  lands first &mdash; a **bad month**, or **winter** if the crop isn't cold hardy.
+  Growth is a plain calendar clock that winter never pauses, so cold-hardy
+  Garlic sown 1 Aug really does harvest the next 29 March, while Hemp and Hops
+  (240 days, not cold hardy) are cursed on 1 December from any sowing in their
+  whole Aug&ndash;Oct window. Hover a hatched cell for the dates, the mechanic to
+  blame, and the last day of the month that still makes it.
+- Winter shading (Dec&ndash;Feb) is per row, not a solid column: the icy fill is
+  drawn only for crops without cold hardiness, since those are the only ones
+  winter can curse. Nine crops come through clear.
 - Sortable `Crop`, `Cat`, `Min water` and `Growth (d)` columns.
 - Click any month header to show only crops plantable that month, ordered
-  best month → plain planting season → poor month. Click again (or press `Esc`)
+  best month → plain planting season → poor month, with too-late-to-mature
+  crops sunk below each. Click again (or press `Esc`)
   to clear. No month is filtered by default.
 - Hardiness toggles (`❄ BM A S F`) under the `Hardy` header narrow the list to
   crops with *all* the selected traits; combines with the month filter.
@@ -58,6 +71,14 @@ output directory (`public`), so no flags are needed beyond the branch.
 ## Where the data comes from
 
 Two layers:
+
+The season and curse rules encoded here were verified directly against the
+game's Lua in `media/lua/server/Farming/` (build 42.20.3), not just the wiki.
+Two places where the wiki is inaccurate and this calendar follows the code:
+both the bad-month and winter curses are re-checked **every 2 in-game hours**
+for as long as the condition holds rather than firing once on day 1, and both
+are gated on the plant being outdoors. Growth scheduling never consults the
+season, the temperature, or cold hardiness.
 
 1. **Bundled snapshot** — the `CROPS` array in `index.html`. Renders instantly,
    works offline, and is what you see if anything below fails.
